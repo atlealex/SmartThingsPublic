@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postehjelp</title>
+<meta name="claude:search" content="Postehjelp er en prototype som lager norsk bildetekst, beskrivelse og hashtags til TikTok, Instagram og Snapchat ut fra et bilde eller en video du laster opp. Den sjekker også reklamemerking og retusjeringsmerking etter norske regler før du poster. Svart og hvitt med et mintgrønt felt, med kort per plattform og kopier-knapper. Ligner en caption-generator eller et verktøy for innhold i sosiale medier.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#0b0b0b,#f4f4f4);--mute:light-dark(#5b5b5b,#a8a8a8);--line:light-dark(#e3e3e3,#2a2a2a);--mint:#b8f5d0;--mintInk:#0b0b0b;--card:light-dark(#fff,#141414);--warn:light-dark(#8a5a00,#ffcf6b);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #1a7f4b;outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding:28px 0 18px}
+header h1{font-size:clamp(32px,5vw,48px)}
+header p{margin:8px 0 0;color:var(--mute);max-width:62ch}
+main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:0;border-top:1px solid var(--line)}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.left{background:var(--mint);color:var(--mintInk);padding:24px 20px 32px}
+.left label{font-weight:600;display:block;margin:16px 0 6px;font-size:15px}
+.drop{border:2px dashed #0b0b0b;border-radius:14px;min-height:220px;display:grid;place-items:center;text-align:center;padding:16px;cursor:pointer;background:#ffffff80;position:relative;overflow:hidden}
+.drop.over{background:#fff}
+.drop img,.drop video{max-width:100%;max-height:340px;border-radius:10px;display:block}
+.drop strong{font-family:"Space Grotesk";font-size:22px;display:block}
+.drop small{display:block;margin-top:4px;font-size:14px}
+.left input[type=text],.left select,.left textarea{width:100%;font-size:16px;padding:11px 12px;border:1.5px solid #0b0b0b;border-radius:10px;background:#fff;color:#0b0b0b;min-height:44px}
+.left textarea{min-height:80px;resize:vertical}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:420px){.row{grid-template-columns:minmax(0,1fr)}}
+.checks{display:grid;gap:8px;margin-top:6px}
+.checks label{display:flex;gap:10px;align-items:flex-start;margin:0;font-weight:500;min-height:32px}
+.checks input{width:22px;height:22px;accent-color:#0b0b0b;flex:none;margin-top:1px}
+.go{margin-top:22px;width:100%;min-height:54px;border:0;border-radius:12px;background:#0b0b0b;color:#fff;font-family:"Space Grotesk";font-weight:700;font-size:19px;cursor:pointer}
+.go:disabled{opacity:.55;cursor:wait}
+.note{font-size:13px;margin-top:10px;opacity:.8}
+.right{padding:24px 20px 40px}
+.status{color:var(--mute);min-height:24px}
+.status.err{color:var(--bad)}
+.seen{border-left:4px solid var(--ink);padding:4px 0 4px 12px;margin:10px 0 18px;color:var(--mute)}
+.cards{display:grid;gap:16px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--card)}
+.card h2{font-size:24px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.card h3{font-size:14px;font-family:Inter;font-weight:600;color:var(--mute);margin:14px 0 4px}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags span{background:var(--mint);color:var(--mintInk);border-radius:99px;padding:2px 10px;font-size:14px}
+.copy{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:transparent;border-radius:10px;cursor:pointer;font-weight:600;font-size:15px}
+.meter{font-size:13px;color:var(--mute);margin-top:6px}
+.checklist{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.checklist li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start}
+.dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:#fff}
+.ok .dot{background:#1a7f4b}.advarsel .dot{background:#b07a00}.feil .dot{background:#b3261e}
+.checklist b{display:block}
+.checklist span{color:var(--mute);font-size:15px}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:28px;color:var(--mute)}
+.empty ol{margin:8px 0 0;padding-left:20px}
+footer{border-top:1px solid var(--line);padding:16px 0 28px;color:var(--mute);font-size:13px}
+@media(prefers-reduced-motion:no-preference){.card{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Postehjelp</h1>
+  <p>Last opp et bilde eller en video. Du får norsk tekst, beskrivelse og hashtags tilpasset TikTok, Instagram og Snapchat, og en sjekk av reklame- og retusjeringsmerking før du poster.</p>
+</header>
+</div>
+<main class="wrap" style="padding:0">
+  <section class="left" aria-label="Innhold og valg">
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Velg bilde eller video">
+      <div id="dropInner"><strong>Slipp bilde eller video her</strong><small>eller trykk for å velge fra kamerarullen</small></div>
+    </div>
+    <input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/gif,video/*" hidden>
+
+    <label for="ctx">Hva handler innlegget om? (valgfritt)</label>
+    <textarea id="ctx" placeholder="F.eks. ny høstmeny på kafeen, åpent til 22 i helgen"></textarea>
+
+    <div class="row">
+      <div><label for="tone">Tone</label>
+        <select id="tone"><option>Avslappet og personlig</option><option>Morsom</option><option>Profesjonell</option><option>Kort og kul</option><option>Varm og inspirerende</option></select></div>
+      <div><label for="who">Hvem poster?</label>
+        <select id="who"><option>Privatperson</option><option>Lite firma</option><option>Influencer</option><option>Organisasjon eller lag</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="place">Sted (valgfritt)</label><input type="text" id="place" placeholder="F.eks. Bergen"></div>
+      <div><label for="lang">Språk</label>
+        <select id="lang"><option>Bokmål</option><option>Nynorsk</option><option>Bokmål med litt engelsk slang</option></select></div>
+    </div>
+
+    <label>Merking</label>
+    <div class="checks">
+      <label><input type="checkbox" id="paid"> Betalt samarbeid eller sponset innlegg</label>
+      <label><input type="checkbox" id="gift"> Jeg har fått produktet eller tjenesten gratis</label>
+      <label><input type="checkbox" id="own"> Jeg reklamerer for mitt eget firma eller produkt</label>
+      <label><input type="checkbox" id="retouch"> Kropp eller hud er retusjert (form, størrelse eller hud)</label>
+    </div>
+
+    <button class="go" id="go" disabled>Lag tekster</button>
+    <div class="note" id="note">Video: prototypen ser på noen stillbilder fra videoen. Lyden analyseres ikke ennå.</div>
+  </section>
+
+  <section class="right" aria-live="polite">
+    <div class="status" id="status"></div>
+    <div id="out">
+      <div class="empty">
+        <b>Slik virker det</b>
+        <ol>
+          <li>Velg et bilde eller en video.</li>
+          <li>Skriv gjerne kort hva det handler om, og kryss av for merking.</li>
+          <li>Trykk «Lag tekster» og kopier teksten til hver plattform.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="wrap"><footer>Prototype. Regelsjekken er en hjelp og ikke juridisk rådgivning. Se Forbrukertilsynets veiledning om merking av reklame i sosiale medier.</footer></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+let media = null; // {kind:'image'|'video', file, url}
+let sample = null, limits = null;
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function setStatus(t, err){ const s=$('status'); s.textContent=t||''; s.className='status'+(err?' err':''); }
+
+function refreshGo(){ $('go').disabled = !(media && sample); }
+
+function pick(file){
+  if(!file) return;
+  const kind = file.type.startsWith('video/') ? 'video' : file.type.startsWith('image/') ? 'image' : null;
+  if(!kind){ setStatus('Den filtypen støttes ikke. Velg et bilde eller en video.', true); return; }
+  if(media?.url) URL.revokeObjectURL(media.url);
+  media = {kind, file, url: URL.createObjectURL(file)};
+  const inner = $('dropInner');
+  inner.textContent = '';
+  const el = document.createElement(kind==='video'?'video':'img');
+  el.src = media.url;
+  if(kind==='video'){ el.muted=true; el.controls=true; el.playsInline=true; } else el.alt='Valgt bilde';
+  inner.append(el);
+  setStatus('');
+  refreshGo();
+}
+
+const drop = $('drop');
+drop.addEventListener('click', e => { if(e.target.tagName!=='VIDEO') $('file').click(); });
+drop.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){ e.preventDefault(); $('file').click(); } });
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); pick(e.dataTransfer.files[0]); });
+$('file').addEventListener('change', e => pick(e.target.files[0]));
+
+function toJpeg(src, w, h){
+  const scale = Math.min(1, 1280/Math.max(w,h));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w*scale); c.height = Math.round(h*scale);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+}
+
+async function videoFrames(url, n){
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+  await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('video')); });
+  const d = v.duration || 1, out = [];
+  const points = n===1 ? [0.2] : Array.from({length:n}, (_, i) => 0.05 + i*(0.9/(n-1)));
+  for(const p of points){
+    await new Promise(res => { v.onseeked = res; v.currentTime = Math.min(d-0.05, d*p); });
+    const b = await toJpeg(v, v.videoWidth, v.videoHeight);
+    if(b) out.push(b);
+  }
+  return {frames: out, duration: d};
+}
+
+async function imagesFor(){
+  if(media.kind==='image'){
+    if((limits?.images?.mediaTypes||[]).includes(media.file.type) && media.file.size <= (limits?.images?.maxInputBytes||0)) return {imgs:[media.file]};
+    const img = new Image(); img.src = media.url; await img.decode();
+    return {imgs:[await toJpeg(img, img.naturalWidth, img.naturalHeight)]};
+  }
+  const n = Math.max(1, Math.min(4, limits?.images?.maxCount || 1));
+  const {frames, duration} = await videoFrames(media.url, n);
+  return {imgs: frames, duration};
+}
+
+function opts(){
+  return {ctx:$('ctx').value.trim(), tone:$('tone').value, who:$('who').value, place:$('place').value.trim(), lang:$('lang').value,
+    paid:$('paid').checked, gift:$('gift').checked, own:$('own').checked, retouch:$('retouch').checked};
+}
+
+function prompt(o, kind, duration){
+  const ad = o.paid || o.gift || o.own;
+  return `Du er en norsk innholdsprodusent for sosiale medier. Du får ${kind==='video' ? `noen stillbilder i rekkefølge fra en video på ca. ${Math.round(duration||0)} sekunder` : 'ett bilde'}. Lag tekst til et innlegg på TikTok, Instagram og Snapchat.
+
+Om innlegget: ${o.ctx || '(ikke oppgitt – bruk det du ser)'}
+Hvem poster: ${o.who}
+Tone: ${o.tone}
+Språk: ${o.lang}. Skriv naturlig, muntlig norsk, ikke oversatt engelsk.
+Sted: ${o.place || '(ikke oppgitt)'}
+Betalt samarbeid/sponset: ${o.paid?'ja':'nei'}. Fått gratis produkt: ${o.gift?'ja':'nei'}. Eget firma: ${o.own?'ja':'nei'}. Retusjert kropp/hud: ${o.retouch?'ja':'nei'}.
+
+Regler:
+- Hver plattform skal ha sin egen vinkling: TikTok trenger en sterk åpning de første 1–2 sekundene og en kort tekst; Instagram en litt lengre tekst med linjeskift og 3–8 relevante hashtags; Snapchat noe kort og personlig (maks ca. 80 tegn), uten hashtags.
+- Bruk gjerne norske hashtags og stedsnavn der det passer, men ikke finn på trender. Ingen emojier-spam (maks 3 per tekst).
+- ${ad ? 'Innlegget er markedsføring. Etter norsk praksis (Forbrukertilsynet) skal det merkes tydelig på norsk helt i starten av teksten, f.eks. «Reklame for [merke]» eller «Annonse». Start hver tekst (TikTok, Instagram og Snapchat) med «Reklame | ». #ad eller #spons alene er ikke nok.' : 'Innlegget er ikke oppgitt som reklame. Ikke legg til reklamemerking.'}
+- Vurder om noe i bildet kan være problematisk: tydelig reklame som ikke er krysset av, alkohol, personer som kan være mindreårige, kjente varemerker, eller noe som kan bryte plattformenes retningslinjer. Legg slike funn i "sjekk".
+
+Svar KUN med JSON i dette formatet:
+{"ser":"én setning om hva du ser","tiktok":{"hook":"åpningssetning/tekst på skjerm de første sekundene","tekst":"beskrivelse","hashtags":["#..."],"tips":"ett konkret tips, f.eks. type lyd eller klipp"},"instagram":{"tekst":"bildetekst med linjeskift","hashtags":["#..."],"alt":"alternativ tekst for synshemmede"},"snapchat":{"tekst":"kort tekst","tips":"f.eks. sticker eller plassering"},"sjekk":[{"nivaa":"ok|advarsel|feil","tittel":"kort","detalj":"en setning"}]}`;
+}
+
+// Deterministic checks that don't depend on the model
+function rules(o, r){
+  const out = [];
+  const ad = o.paid || o.gift || o.own;
+  const starts = t => /^\s*(reklame|annonse)\b/i.test(t||'');
+  if(ad){
+    const missing = [['TikTok', r.tiktok?.tekst], ['Instagram', r.instagram?.tekst], ['Snapchat', r.snapchat?.tekst]].filter(([,t]) => !starts(t)).map(([p]) => p);
+    out.push(missing.length
+      ? {nivaa:'feil', tittel:'Reklamemerking mangler i starten', detalj:`Teksten til ${missing.join(', ')} starter ikke med «Reklame» eller «Annonse». Legg det til helt først.`}
+      : {nivaa:'ok', tittel:'Reklamemerket i starten', detalj:'Alle tekstene starter med reklamemerking på norsk. Bruk også plattformens egen merking for betalt samarbeid der den finnes.'});
+    if(o.gift && !o.paid) out.push({nivaa:'advarsel', tittel:'Gratis produkt kan regnes som reklame', detalj:'Har du fått noe gratis og poster om det, regnes det ofte som reklame selv uten betaling.'});
+  }
+  if(o.retouch){
+    out.push(ad
+      ? {nivaa:'feil', tittel:'Retusjeringsmerke kreves', detalj:'Reklame der kroppens form, størrelse eller hud er endret, skal ha det offisielle merket for retusjert person på selve bildet eller videoen. Teksten alene er ikke nok.'}
+      : {nivaa:'advarsel', tittel:'Retusjering', detalj:'Merkeplikten gjelder reklame. Er innlegget betalt eller du har fått noe for det, må bildet ha retusjeringsmerket.'});
+  }
+  const ig = r.instagram?.hashtags?.length || 0;
+  if(ig > 30) out.push({nivaa:'feil', tittel:'For mange hashtags på Instagram', detalj:`${ig} hashtags. Instagram tillater maks 30, og 3–8 fungerer best.`});
+  const igLen = (r.instagram?.tekst||'').length + (r.instagram?.hashtags||[]).join(' ').length;
+  if(igLen > 2200) out.push({nivaa:'feil', tittel:'Instagram-teksten er for lang', detalj:`${igLen} tegn. Grensen er 2200.`});
+  return out;
+}
+
+function full(p, r){
+  const tags = (r?.hashtags||[]).join(' ');
+  if(p==='tiktok') return [r?.hook, r?.tekst, tags].filter(Boolean).join('\n\n');
+  if(p==='instagram') return [r?.tekst, tags].filter(Boolean).join('\n\n');
+  return r?.tekst || '';
+}
+
+function render(r, o){
+  const checks = [...rules(o, r), ...(Array.isArray(r.sjekk) ? r.sjekk : [])];
+  const icon = {ok:'✓', advarsel:'!', feil:'×'};
+  const tagHtml = a => (a||[]).length ? `<div class="tags">${a.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : '';
+  const cards = [
+    ['tiktok','TikTok', `<h3>Åpning (første 1–2 sekunder)</h3><div class="txt">${esc(r.tiktok?.hook)}</div>
+      <h3>Beskrivelse</h3><div class="txt">${esc(r.tiktok?.tekst)}</div>${tagHtml(r.tiktok?.hashtags)}
+      ${r.tiktok?.tips ? `<h3>Tips</h3><div class="txt">${esc(r.tiktok.tips)}</div>` : ''}`],
+    ['instagram','Instagram', `<h3>Bildetekst</h3><div class="txt">${esc(r.instagram?.tekst)}</div>${tagHtml(r.instagram?.hashtags)}
+      <div class="meter">${full('instagram', r.instagram).length} av 2200 tegn · ${(r.instagram?.hashtags||[]).length} hashtags</div>
+      ${r.instagram?.alt ? `<h3>Alt-tekst</h3><div class="txt">${esc(r.instagram.alt)}</div>` : ''}`],
+    ['snapchat','Snapchat', `<h3>Tekst</h3><div class="txt">${esc(r.snapchat?.tekst)}</div>
+      ${r.snapchat?.tips ? `<h3>Tips</h3><div class="txt">${esc(r.snapchat.tips)}</div>` : ''}`]
+  ];
+  $('out').innerHTML = `
+    ${r.ser ? `<div class="seen">${esc(r.ser)}</div>` : ''}
+    <div class="cards">
+      <div class="card"><h2>Sjekk før du poster</h2>
+        <ul class="checklist" style="margin-top:12px">${checks.map(c => {
+          const n = ['ok','advarsel','feil'].includes(c.nivaa) ? c.nivaa : 'advarsel';
+          return `<li class="${n}"><div class="dot" aria-label="${n}">${icon[n]}</div><div><b>${esc(c.tittel)}</b><span>${esc(c.detalj)}</span></div></li>`;
+        }).join('') || '<li class="ok"><div class="dot">✓</div><div><b>Ingen funn</b></div></li>'}</ul>
+      </div>
+      ${cards.map(([id, name, body]) => `<div class="card"><h2>${name}<button class="copy" data-p="${id}">Kopier</button></h2>${body}</div>`).join('')}
+    </div>`;
+  $('out').querySelectorAll('.copy').forEach(b => b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(full(b.dataset.p, r[b.dataset.p])); b.textContent = 'Kopiert'; }
+    catch { b.textContent = 'Marker og kopier manuelt'; }
+    setTimeout(() => b.textContent = 'Kopier', 1800);
+  }));
+}
+
+const errText = {
+  not_granted:'Du har ikke gitt siden lov til å bruke Claude.', sampling_disabled:'Claude er ikke tilgjengelig for denne kontoen.',
+  rate_limited:'For mange forespørsler akkurat nå. Prøv igjen om litt.', image_rejected:'Bildet kunne ikke brukes. Prøv en annen fil.',
+  images_unavailable:'Denne visningen kan ikke sende bilder til Claude.', invalid_json:'Svaret kom i feil format. Trykk «Lag tekster» igjen.',
+  refused:'Claude ville ikke lage tekst til dette innholdet.', session_expired:'Du må logge inn på nytt.'
+};
+
+$('go').addEventListener('click', async () => {
+  if(!media || !sample) return;
+  const o = opts();
+  $('go').disabled = true;
+  setStatus(media.kind==='video' ? 'Henter stillbilder fra videoen…' : 'Klargjør bildet…');
+  try {
+    const {imgs, duration} = await imagesFor();
+    setStatus('Claude ser på innholdet og skriver… (tar gjerne 10–40 sekunder)');
+    const r = await sample.json(prompt(o, media.kind, duration), {images: imgs, cache: false});
+    if(!r || typeof r !== 'object') throw {code:'invalid_json'};
+    render(r, o);
+    setStatus('');
+  } catch(e) {
+    setStatus(errText[e?.code] || (e?.message==='video' ? 'Klarte ikke å lese videoen. Prøv MP4.' : 'Noe gikk galt. Prøv igjen.'), true);
+  } finally { refreshGo(); }
+});
+
+(async () => {
+  try { sample = await window.claude?.use('sample'); } catch { sample = null; }
+  if(!sample){ setStatus('Åpne siden i Claude for å lage tekster.', true); return; }
+  limits = await sample.limits().catch(() => null);
+  if(!limits?.images){ setStatus('Denne visningen kan ikke sende bilder til Claude.', true); sample = null; }
+  refreshGo();
+})();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
