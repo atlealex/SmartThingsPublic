@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GPX til Google Maps</title>
-<meta name="claude:search" content="Et verktøy som leser en GPX-fil og gjør sporet om til lenker som åpner ruten med navigasjon i Google Maps. Du slipper filen på siden, velger hvor mange punkter og hvilken reisemåte, og får én lenke per etappe. Ruten tegnes som en linje med nummererte stopp. Også kjent som GPX-konverterer eller rute-eksport.">
+<meta name="claude:search" content="Et verktøy som leser en GPX-fil og gjør sporet om til lenker som åpner ruten med navigasjon i Google Maps. Du slipper filen på siden, lar verktøyet velge nok punkter til å følge sporet, eller velger antallet selv og hvilken reisemåte, og får én lenke per etappe. Ruten tegnes som en linje med nummererte stopp. Også kjent som GPX-konverterer eller rute-eksport.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -84,6 +84,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:44px}
     </select>
     <label for="n">Antall punkter langs ruten</label>
     <div class="row"><input id="n" type="range" min="2" max="100" value="11"><output id="nout">11</output></div>
+    <div class="row"><button class="btn sec" id="autob" type="button">Velg automatisk</button><span class="hint" id="autonote"></span></div>
     <p class="hint">Flere punkter = Google følger sporet tettere. Hver lenke tar inntil 11 punkter (start, 9 stopp, mål), så lange spor deles i flere etapper.</p>
     <label for="per">Punkter per lenke</label>
     <select id="per">
@@ -108,7 +109,8 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:44px}
 <script>
 {
 const $=i=>document.getElementById(i);
-const st={gpx:null,name:null,mode:'walking',n:11,per:11,rev:false};
+const st={gpx:null,name:null,mode:'walking',n:11,per:11,rev:false,auto:true};
+const TOL=1000;
 let pts=[],sel=[],legs=[];
 
 function sample(){
@@ -133,8 +135,8 @@ function hav(a,b){const R=6371e3,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r
 
 function proj(p,lat0){return[p[1]*111320*Math.cos(lat0*Math.PI/180),-p[0]*110540]}
 
-function pick(P,k){
-  const n=P.length;if(k>=n)return P.map((_,i)=>i);
+function pick(P,k,tol){
+  const n=P.length;if(k>=n)return{idx:P.map((_,i)=>i),dev:0};
   const lat0=P[0][0],X=P.map(p=>proj(p,lat0));
   const far=(a,b)=>{let best=-1,bi=-1;const[ax,ay]=X[a],[bx,by]=X[b],dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy)||1;
     for(let i=a+1;i<b;i++){const d=L>1?Math.abs(dy*(X[i][0]-ax)-dx*(X[i][1]-ay))/L:Math.hypot(X[i][0]-ax,X[i][1]-ay);if(d>best){best=d;bi=i}}
@@ -143,11 +145,12 @@ function pick(P,k){
   let first=0,fd=-1;for(let i=1;i<n-1;i++){const d=Math.hypot(X[i][0]-X[0][0],X[i][1]-X[0][1]);if(d>fd){fd=d;first=i}}
   const chosen=new Set([0,n-1]);let segs=[];
   if(hav(P[0],P[n-1])<50&&k>2){chosen.add(first);segs=[far(0,first),far(first,n-1)]}else segs=[far(0,n-1)];
+  const worst=()=>{let bi=-1,bd=0;segs.forEach((s,j)=>{if(s.i>=0&&s.d>bd){bd=s.d;bi=j}});return[bi,bd]};
   while(chosen.size<k){
-    let bi=-1,bd=-1;segs.forEach((s,j)=>{if(s.i>=0&&s.d>bd){bd=s.d;bi=j}});
-    if(bi<0)break;const s=segs[bi];chosen.add(s.i);segs.splice(bi,1,far(s.a,s.i),far(s.i,s.b));
+    const[bi,bd]=worst();
+    if(bi<0||(tol&&bd<=tol))break;const s=segs[bi];chosen.add(s.i);segs.splice(bi,1,far(s.a,s.i),far(s.i,s.b));
   }
-  return[...chosen].sort((a,b)=>a-b);
+  return{idx:[...chosen].sort((a,b)=>a-b),dev:worst()[1]};
 }
 
 const f6=p=>p[0].toFixed(6)+','+p[1].toFixed(6);
@@ -164,12 +167,14 @@ function build(){
   try{pts=parse(st.gpx||sample())}catch(e){$('err').textContent=e.message;pts=parse(sample())}
   if(st.rev)pts=pts.slice().reverse();
   $('n').max=Math.min(100,pts.length);
+  if(st.auto){st.n=Math.max(2,pick(pts,100,TOL).idx.length);$('n').value=st.n;$('nout').textContent=st.n}
   const k=Math.max(2,Math.min(st.n,pts.length));
-  const idx=pick(pts,k);sel=idx.map(i=>pts[i]);
+  const{idx,dev}=pick(pts,k);sel=idx.map(i=>pts[i]);
+  $('autonote').textContent=st.auto?'Valgt automatisk slik at sporet følges innen ca. 1 km.':'';
   const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+hav(pts[i-1],pts[i]));
-  legs=[];const step=st.per-1;
-  for(let s=0;s<idx.length-1;s+=step){const part=idx.slice(s,s+step+1);legs.push({p:part.map(i=>pts[i]),from:s+1,to:s+part.length,d:cum[part[part.length-1]]-cum[part[0]]})}
-  $('stats').innerHTML=[[km(cum[cum.length-1]),'lengde på sporet'],[pts.length,'punkter i filen'],[sel.length,'stopp brukt'],[legs.length,legs.length===1?'lenke':'lenker']].map(([v,l])=>`<div><strong>${esc(v)}</strong><span>${l}</span></div>`).join('');
+  legs=[];const nl=Math.ceil((idx.length-1)/(st.per-1)),cuts=[...Array(nl+1)].map((_,j)=>Math.round(j*(idx.length-1)/nl));
+  for(let j=0;j<nl;j++){const s=cuts[j],part=idx.slice(s,cuts[j+1]+1);legs.push({p:part.map(i=>pts[i]),from:s+1,to:s+part.length,d:cum[part[part.length-1]]-cum[part[0]]})}
+  $('stats').innerHTML=[[km(cum[cum.length-1]),'lengde på sporet'],[pts.length,'punkter i filen'],[sel.length,'stopp brukt'],[km(dev),'største avvik fra sporet'],[legs.length,legs.length===1?'lenke':'lenker']].map(([v,l])=>`<div><strong>${esc(v)}</strong><span>${l}</span></div>`).join('');
   $('legs').innerHTML=legs.map((L,i)=>`<li><div><b>${legs.length>1?'Etappe '+(i+1):'Hele ruten'}</b><span>Punkt ${L.from}–${L.to} · ${km(L.d)}</span></div><a class="btn pri" href="${esc(url(L.p))}" target="_blank" rel="noopener">Åpne i Google Maps</a></li>`).join('');
   draw();save();
 }
@@ -193,7 +198,7 @@ const ro=new ResizeObserver(draw);ro.observe(svg);
 
 function load(file){
   if(!file)return;const fr=new FileReader();
-  fr.onload=()=>{st.gpx=String(fr.result);st.name=file.name;$('fname').textContent=file.name;$('exnote').hidden=true;build()};
+  fr.onload=()=>{st.gpx=String(fr.result);st.auto=true;st.name=file.name;$('fname').textContent=file.name;$('exnote').hidden=true;build()};
   fr.readAsText(file);
 }
 const drop=$('drop');
@@ -205,7 +210,8 @@ $('file').addEventListener('change',e=>load(e.target.files[0]));
 drop.addEventListener('drop',e=>load(e.dataTransfer.files[0]));
 
 $('mode').addEventListener('change',e=>{st.mode=e.target.value;build()});
-$('n').addEventListener('input',e=>{st.n=+e.target.value;$('nout').textContent=st.n;build()});
+$('autob').addEventListener('click',()=>{st.auto=true;build()});
+$('n').addEventListener('input',e=>{st.auto=false;st.n=+e.target.value;$('nout').textContent=st.n;build()});
 $('per').addEventListener('change',e=>{st.per=+e.target.value;build()});
 $('rev').addEventListener('change',e=>{st.rev=e.target.checked;build()});
 $('copy').addEventListener('click',async()=>{
