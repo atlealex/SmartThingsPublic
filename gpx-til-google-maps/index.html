@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GPX til Google Maps</title>
-<meta name="claude:search" content="Et verktøy som leser en GPX-fil og gjør sporet om til lenker som åpner ruten med navigasjon i Google Maps. Du slipper filen på siden, lar verktøyet velge nok punkter til å følge sporet, eller velger antallet selv og hvilken reisemåte, og får én lenke per etappe. Ruten tegnes som en linje med nummererte stopp. Også kjent som GPX-konverterer eller rute-eksport.">
+<meta name="claude:search" content="Et verktøy som leser en GPX-fil og gjør sporet om til lenker som åpner ruten med navigasjon i Google Maps. Du slipper filen på siden, går gjennom turen etappe for etappe med en stor knapp for neste etappe, lar verktøyet velge nok punkter til å følge sporet, eller velger antallet selv og hvilken reisemåte, og får én lenke per etappe. Ruten tegnes som en linje med nummererte stopp. Også kjent som GPX-konverterer eller rute-eksport.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -44,6 +44,18 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:44px}
 #legs li{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 #legs li span{color:var(--mute);font-size:14px}
 #legs li b{display:block;font-size:17px}
+#legs li.cur{border:2px solid var(--acc)}
+#legs li.done{opacity:.6}
+#trip{margin-top:20px;background:#fff;color:#10202c;border-radius:16px;padding:18px;display:grid;gap:14px}
+#trip[hidden]{display:none}
+#trip h2{margin:0;font-size:24px}
+#trip p{margin:0;color:#4d6272}
+#bar{display:flex;gap:4px}
+#bar i{flex:1;height:10px;border-radius:5px;background:#d5e0e7}
+#bar i.done{background:#0f3550}#bar i.cur{background:var(--acc)}
+#trip .big{min-height:56px;font-size:18px;width:100%}
+#trip .row{display:flex;flex-wrap:wrap;gap:10px}#trip .row .btn{flex:1 1 140px}
+#trip .sec{background:#eef3f6;color:#10202c;border-color:#c9d6de}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 #msg{min-height:1.5em;color:var(--acc);font-weight:600;margin-top:8px}
 #err{color:#d33;font-weight:600}
@@ -66,6 +78,15 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:44px}
     <input id="file" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
   </div>
   <div id="err"></div>
+  <div id="trip" hidden aria-live="polite">
+    <div id="bar"></div>
+    <div><h2 id="tt"></h2><p id="ts"></p></div>
+    <a class="btn pri big" id="go" target="_blank" rel="noopener"></a>
+    <div class="row">
+      <button class="btn sec" id="prev" type="button">Forrige etappe</button>
+      <button class="btn sec" id="next" type="button">Ferdig, neste etappe</button>
+    </div>
+  </div>
 </div></header>
 
 <main class="band"><div class="wrap">
@@ -111,7 +132,7 @@ input[type=range]{width:100%;accent-color:var(--acc);min-height:44px}
 const $=i=>document.getElementById(i);
 const st={gpx:null,name:null,mode:'walking',n:11,per:11,rev:false,auto:true};
 const TOL=1000;
-let pts=[],sel=[],legs=[];
+let pts=[],sel=[],legs=[],cur=0,key='';
 
 function sample(){
   const c=[59.9755,10.7295],o=[];
@@ -175,10 +196,27 @@ function build(){
   legs=[];const nl=Math.ceil((idx.length-1)/(st.per-1)),cuts=[...Array(nl+1)].map((_,j)=>Math.round(j*(idx.length-1)/nl));
   for(let j=0;j<nl;j++){const s=cuts[j],part=idx.slice(s,cuts[j+1]+1);legs.push({p:part.map(i=>pts[i]),from:s+1,to:s+part.length,d:cum[part[part.length-1]]-cum[part[0]]})}
   $('stats').innerHTML=[[km(cum[cum.length-1]),'lengde på sporet'],[pts.length,'punkter i filen'],[sel.length,'stopp brukt'],[km(dev),'største avvik fra sporet'],[legs.length,legs.length===1?'lenke':'lenker']].map(([v,l])=>`<div><strong>${esc(v)}</strong><span>${l}</span></div>`).join('');
-  $('legs').innerHTML=legs.map((L,i)=>`<li><div><b>${legs.length>1?'Etappe '+(i+1):'Hele ruten'}</b><span>Punkt ${L.from}–${L.to} · ${km(L.d)}</span></div><a class="btn pri" href="${esc(url(L.p))}" target="_blank" rel="noopener">Åpne i Google Maps</a></li>`).join('');
-  draw();save();
+  key='gpxleg:'+(st.gpx?st.gpx.length+':'+pts.length+':'+f6(pts[0]):'ex')+':'+st.mode+':'+st.n+':'+st.per+':'+st.rev;
+  try{cur=+(localStorage.getItem(key)||0)}catch{cur=0}
+  cur=Math.min(Math.max(cur,0),legs.length-1);
+  $('legs').innerHTML=legs.map((L,i)=>`<li class="${legs.length>1?(i<cur?'done':i===cur?'cur':''):''}"><div><b>${legs.length>1?'Etappe '+(i+1):'Hele ruten'}</b><span>Punkt ${L.from}–${L.to} · ${km(L.d)}</span></div><a class="btn pri" href="${esc(url(L.p))}" target="_blank" rel="noopener">Åpne i Google Maps</a></li>`).join('');
+  trip();draw();save();
 }
 
+function trip(){
+  const T=$('trip');T.hidden=legs.length<2;if(T.hidden)return;
+  const L=legs[cur],last=cur===legs.length-1;
+  $('bar').innerHTML=legs.map((_,i)=>`<i class="${i<cur?'done':i===cur?'cur':''}"></i>`).join('');
+  $('tt').textContent=`Etappe ${cur+1} av ${legs.length}`;
+  $('ts').textContent=`${km(L.d)} langs sporet · punkt ${L.from}–${L.to}`+(last?' · siste etappe':'');
+  $('go').textContent=`Åpne etappe ${cur+1} i Google Maps`;$('go').href=url(L.p);
+  $('prev').disabled=cur===0;$('next').disabled=last;
+  $('next').textContent=last?'Siste etappe':'Ferdig, neste etappe';
+}
+function setCur(i){cur=Math.min(Math.max(i,0),legs.length-1);try{localStorage.setItem(key,cur)}catch{}
+  document.querySelectorAll('#legs li').forEach((li,j)=>li.className=j<cur?'done':j===cur?'cur':'');trip();draw()}
+$('prev').addEventListener('click',()=>setCur(cur-1));
+$('next').addEventListener('click',()=>setCur(cur+1));
 const svg=$('map');
 function draw(){
   if(!pts.length)return;
@@ -188,11 +226,12 @@ function draw(){
   const T=p=>{const[x,y]=proj(p,lat0);return[(ox+(x-x0)*s).toFixed(1),(oy+(y-y0)*s).toFixed(1)]};
   const trk=pts.map(T).map(p=>p.join(',')).join(' ');
   const route=sel.map(T).map(p=>p.join(',')).join(' ');
+  const curL=legs.length>1&&legs[cur]?`<polyline points="${legs[cur].p.map(T).map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity=".55"/>`:'';
   const r=sel.length>40?5:sel.length>20?7:10,fs=r>7?11:0;
   const dots=sel.map((p,i)=>{const[x,y]=T(p);const end=i===0||i===sel.length-1;
     return`<circle cx="${x}" cy="${y}" r="${end?r+3:r}" fill="${end?'var(--deep)':'var(--acc)'}" stroke="var(--bg)" stroke-width="2"/>`+(fs||end?`<text x="${x}" y="${y}" dy="0.35em" text-anchor="middle" font-size="${end?12:fs}" font-weight="800" fill="#fff">${i===0?'S':i===sel.length-1?'M':i+1}</text>`:'')}).join('');
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  svg.innerHTML=`<polyline points="${trk}" fill="none" stroke="var(--trk)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" opacity=".35"/><polyline points="${route}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-dasharray="6 5"/>${dots}`;
+  svg.innerHTML=`<polyline points="${trk}" fill="none" stroke="var(--trk)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" opacity=".35"/>${curL}<polyline points="${route}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-dasharray="6 5"/>${dots}`;
 }
 const ro=new ResizeObserver(draw);ro.observe(svg);
 
@@ -219,8 +258,9 @@ $('copy').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(t);$('msg').textContent='Lenkene er kopiert.'}catch{$('msg').textContent='Kunne ikke kopiere. Trykk og hold på en lenke i stedet.'}
 });
 
-function save(){window.claude?.hot?.snapshot(()=>({...st,gpx:st.gpx&&st.gpx.length<800000?st.gpx:null}))}
+function save(){const d={...st,gpx:st.gpx&&st.gpx.length<800000?st.gpx:null};window.claude?.hot?.snapshot(()=>d);try{localStorage.setItem('gpxlast',JSON.stringify(d))}catch{}}
 function start(d){
+  if(!d||!d.gpx){try{d=JSON.parse(localStorage.getItem('gpxlast'))||d}catch{}}
   Object.assign(st,d||{});
   $('mode').value=st.mode;$('n').value=st.n;$('nout').textContent=st.n;$('per').value=String(st.per);$('rev').checked=st.rev;
   if(st.gpx){$('fname').textContent=st.name||'Egen fil';$('exnote').hidden=true}
